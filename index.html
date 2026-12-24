@@ -81,6 +81,30 @@ main{max-width:1400px;margin:0 auto;padding:10px 12px 120px}
 .card:hover{border-color:var(--accent2);transform:translateY(-2px)}
 .card.was-selected{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,203,5,.35)}
 .card.caught{background:linear-gradient(160deg,#1d3a33,#142a2a)}
+/* generation colors */
+.g1{--gc:#ff3b4e;--gc-fg:#fff}.g2{--gc:#ffc21a;--gc-fg:#1a1200}.g3{--gc:#2ee66b;--gc-fg:#03180a}
+.g4{--gc:#2f7bff;--gc-fg:#fff}.g5{--gc:#a855f7;--gc-fg:#fff}.g6{--gc:#ff6fb5;--gc-fg:#2a0617}
+.g7{--gc:#ff8a3d;--gc-fg:#241000}.g8{--gc:#22d3ee;--gc-fg:#02202a}.g9{--gc:#d946ef;--gc-fg:#fff}
+.card{border-color:color-mix(in srgb,var(--gc) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--gc) 16%,var(--card2)),var(--card) 70%)}
+.card::before{content:'';position:absolute;left:0;right:0;top:0;height:5px;background:var(--gc);box-shadow:0 0 10px color-mix(in srgb,var(--gc) 70%,transparent)}
+.card:hover{border-color:var(--gc)}
+.card.caught{background:linear-gradient(180deg,color-mix(in srgb,var(--gc) 14%,#1d3a33),#142a2a 70%)}
+.card-num{display:flex;align-items:center;gap:5px;justify-content:center}
+.gen-pill{display:inline-block;padding:1px 6px;border-radius:999px;background:var(--gc);color:var(--gc-fg);font-weight:900;font-size:.92em;line-height:1.35;white-space:nowrap}
+body.z-compact .card::before{height:4px}
+body.z-compact .gen-pill{padding:0 5px}
+.dex.list .card::before{top:0;bottom:0;right:auto;width:6px;height:auto;box-shadow:none}
+.dex.list .card-num{justify-content:flex-start}
+.card{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.mini,.chip,.tbtn,.sbtn,.zbtn{touch-action:manipulation}
+@keyframes saypulse{0%{box-shadow:0 0 0 0 var(--gc),0 0 0 0 color-mix(in srgb,var(--gc) 80%,transparent)}40%{box-shadow:0 0 0 3px var(--gc),0 0 22px 4px color-mix(in srgb,var(--gc) 70%,transparent);transform:scale(1.03)}100%{box-shadow:0 0 0 0 transparent,0 0 0 0 transparent}}
+.card.saying{animation:saypulse .45s ease-out;z-index:2}
+.tap-hint{max-width:1400px;margin:0 auto;padding:6px 12px 0;font-size:.74rem;color:var(--muted);text-align:center}
+/* gen filter chips */
+.chip.genchip{border-color:var(--gc);color:var(--text);display:inline-flex;align-items:center;gap:6px}
+.chip.genchip::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--gc);box-shadow:0 0 6px var(--gc)}
+.chip.genchip.on{background:var(--gc);color:var(--gc-fg);border-color:#fff;box-shadow:0 0 0 2px #fff inset}
+.chip.genchip.on::before{background:var(--gc-fg);box-shadow:none}
 .card-img{width:calc(112px * var(--zoom));height:calc(112px * var(--zoom));object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
 .card-num{font-size:calc(12px * max(var(--zoom),.75));color:var(--muted);font-weight:700;margin-top:2px}
 .card-name{font-size:calc(15px * max(var(--zoom),.8));font-weight:800;text-transform:capitalize;text-align:center;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
@@ -164,7 +188,7 @@ body.z-compact .dex.list .row-evo{display:none}
 .d-phys b{color:var(--text)}
 .d-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .gen-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 6px;border-radius:6px;font-size:.72rem;font-weight:900;color:#fff;vertical-align:middle}
-.gb1{background:#D50000}.gb2{background:#FFA000;color:#000}.gb3{background:#00C853;color:#000}.gb4{background:#2962FF}.gb5{background:#AA00FF}.gb6{background:#FF3D00}.gb7{background:#00B8D4;color:#000}.gb8{background:#C51162}.gb9{background:#64DD17;color:#000}
+.gen-badge.gb1,.gen-badge.gb2,.gen-badge.gb3,.gen-badge.gb4,.gen-badge.gb5,.gen-badge.gb6,.gen-badge.gb7,.gen-badge.gb8,.gen-badge.gb9{background:var(--gc);color:var(--gc-fg)}
 .d-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
 @media (min-width:760px){.d-grid{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}}
 .sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -264,6 +288,7 @@ table.mt{width:100%;border-collapse:collapse;font-size:.84rem}
 </header>
 
 <div class="summary" id="summary"></div>
+<div class="tap-hint">Tap a Pokémon to hear its name · Double tap to see stats</div>
 
 <main>
   <ul class="dex" id="dex"></ul>
@@ -437,7 +462,7 @@ function showToast(msg){ const t = $('toast'); t.textContent = msg; t.classList.
 
 // ── FILTER CHIPS ──
 const genChips = $('gen-chips');
-genChips.innerHTML = `<button class="chip plain" data-gen="0">All Gens</button>` + Object.keys(GENS).map(g => `<button class="chip plain" data-gen="${g}">Gen ${g}</button>`).join('');
+genChips.innerHTML = `<button class="chip plain" data-gen="0">All Gens</button>` + Object.keys(GENS).map(g => `<button class="chip genchip g${g}" data-gen="${g}">Gen ${g}</button>`).join('');
 genChips.addEventListener('click', e => {
   const b = e.target.closest('[data-gen]'); if (!b) return;
   state.gen = +b.dataset.gen; LS.set('gen', state.gen); render();
@@ -572,10 +597,10 @@ function cardHTML(p){
   const g = genOf(p.id);
   const fav = favSet.has(p.id), caught = caughtSet.has(p.id);
   const evo = state.view === 'list' ? `<div class="row-evo">${linearChain(p).map((e,i,a) => `<img src="${img(e.id)}" alt="${esc(e.name)}" title="${esc(e.name)}" loading="lazy" data-evo="${e.id}" class="${e.id===p.id?'cur':''}">${i < a.length-1 ? '<span class="arr">→</span>' : ''}`).join('')}</div>` : '';
-  return `<li class="card${caught ? ' caught' : ''}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)} ${pad(p.id)}">
+  return `<li class="card g${g}${caught ? ' caught' : ''}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)} ${pad(p.id)}. Tap to hear name, double tap to see stats." title="Tap: hear name · Double tap: stats">
     <img class="card-img" src="${img(p.id)}" alt="${esc(p.name)}" loading="lazy" decoding="async">
     <div class="card-text">
-      <div class="card-num">${pad(p.id)} · Gen ${g}</div>
+      <div class="card-num"><span>${pad(p.id)}</span><span class="gen-pill">Gen ${g}</span></div>
       <div class="card-name">${esc(cap(p.name))}</div>
       <div class="card-types">${p.types.map(t => `<span class="tbadge t-${t}" data-type="${t}">${t}</span>`).join('')}</div>
     </div>
@@ -618,22 +643,44 @@ function render(){
 function toggleFav(id){ if (favSet.has(id)) favSet.delete(id); else favSet.add(id); LS.set('favs', [...favSet]); }
 function toggleCaught(id){ if (caughtSet.has(id)) caughtSet.delete(id); else caughtSet.add(id); LS.set('caught', [...caughtSet]); }
 
+// Single tap/click = say the name right away; double tap/click (same Pokémon within 350 ms) = open stats.
+let lastTapId = null, lastTapAt = 0;
+const DOUBLE_MS = 350;
+function pulseSay(card){
+  if (!card) return;
+  card.classList.remove('saying');
+  void card.offsetWidth;
+  card.classList.add('saying');
+  setTimeout(() => card.classList.remove('saying'), 480);
+}
+function handleCardTap(id){
+  const now = performance.now();
+  if (lastTapId === id && now - lastTapAt <= DOUBLE_MS) {
+    lastTapId = null; lastTapAt = 0;
+    openDetail(id);
+    return;
+  }
+  lastTapId = id; lastTapAt = now;
+  playName(id);
+  pulseSay(dex.querySelector(`.card[data-id="${id}"]`));
+}
 dex.addEventListener('click', e => {
   const card = e.target.closest('.card'); if (!card) return;
   const id = +card.dataset.id;
   const act = e.target.closest('[data-act]');
   if (act) {
     e.stopPropagation();
+    lastTapId = null;
     if (act.dataset.act === 'fav') { toggleFav(id); if (state.favOnly) render(); else refreshCard(id); }
     else if (act.dataset.act === 'caught') { toggleCaught(id); if (state.caughtFilter) render(); else refreshCard(id); }
-    else if (act.dataset.act === 'sound') playName(id);
+    else if (act.dataset.act === 'sound') { playName(id); pulseSay(card); }
     return;
   }
   const tb = e.target.closest('.tbadge[data-type]');
-  if (tb) { e.stopPropagation(); playType(tb.dataset.type); return; }
+  if (tb) { e.stopPropagation(); lastTapId = null; playType(tb.dataset.type); return; }
   const ev = e.target.closest('[data-evo]');
-  if (ev) { e.stopPropagation(); openDetail(+ev.dataset.evo); return; }
-  openDetail(id);
+  if (ev) { e.stopPropagation(); lastTapId = null; handleCardTap(+ev.dataset.evo); return; }
+  handleCardTap(id);
 });
 dex.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('card')) { e.preventDefault(); openDetail(+e.target.dataset.id); }
@@ -746,7 +793,7 @@ function renderDetail(p){
         <button class="sbtn" id="d-sound" style="width:100%"><span class="ico">♪</span><span class="lbl">Hear Name</span></button>
       </div>
       <div class="d-meta">
-        <div class="d-num">${pad(p.id)} · <span class="gen-badge gb${g}">Gen ${g}</span></div>
+        <div class="d-num">${pad(p.id)} · <span class="gen-badge g${g} gb${g}">Gen ${g}</span></div>
         <div class="d-name">${esc(cap(p.name))}</div>
         <div class="d-species">${esc(p.species || '')}</div>
         <div class="d-types">${p.types.map(t => `<span class="tbadge t-${t}" data-type="${t}">${t}</span>`).join('')}</div>
