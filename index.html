@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ChummyPokédex 2 — offline Pokédex with zoom, search, filters, stats, type matchups, evolutions and moves.">
+<title>ChummyPokédex 2</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2214%22 fill=%22%23fff%22 stroke=%22%23222%22 stroke-width=%222%22/><path d=%22M2 16a14 14 0 0 1 28 0z%22 fill=%22%23ff4d5e%22/><rect x=%222%22 y=%2214.5%22 width=%2228%22 height=%223%22 fill=%22%23222%22/><circle cx=%2216%22 cy=%2216%22 r=%224%22 fill=%22%23fff%22 stroke=%22%23222%22 stroke-width=%222%22/></svg>">
+<style>
+:root{
+  --bg:#0b1020; --bg2:#111832; --card:#161f3d; --card2:#1c2750; --line:#2a3666;
+  --text:#eef2ff; --muted:#9aa6d1; --accent:#ffcb05; --accent2:#3b6cff; --red:#ff4d5e; --green:#3ddc84; --gold:#ffcb05;
+  --zoom:1; --radius:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 50% -200px,#1b2a5c 0%,var(--bg) 60%);color:var(--text);min-height:100vh;touch-action:pan-x pan-y}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none}
+img{display:block}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* ── TOP BAR ── */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(11,16,32,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1400px;margin:0 auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.brand-row{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:50%;background:linear-gradient(#ff4d5e 0 46%,#222 46% 54%,#fff 54%);border:2px solid #fff;flex-shrink:0}
+h1{font-size:1.15rem;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+h1 span{color:var(--accent)}
+.count{margin-left:auto;color:var(--muted);font-size:.8rem;white-space:nowrap}
+
+.search-row{display:flex;gap:8px;align-items:stretch}
+.search-wrap{position:relative;flex:1;min-width:0}
+.search-input{width:100%;height:44px;padding:0 40px 0 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);font-size:1rem;outline:none}
+.search-input:focus{border-color:var(--accent2)}
+.search-input::placeholder{color:#7481ad}
+.search-clear{position:absolute;right:4px;top:4px;width:36px;height:36px;border-radius:10px;color:var(--muted);font-size:1.1rem;display:none}
+.search-clear.show{display:block}
+.ac{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;background:#0e1530;border:1px solid var(--line);border-radius:12px;max-height:340px;overflow-y:auto;display:none;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.ac.open{display:block}
+.ac-item{display:flex;align-items:center;gap:10px;padding:6px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.04)}
+.ac-item:hover,.ac-item.active{background:#1c2750}
+.ac-item img{width:36px;height:36px;object-fit:contain}
+.ac-name{font-weight:700;text-transform:capitalize}
+.ac-name mark{background:none;color:var(--accent)}
+.ac-sub{font-size:.75rem;color:var(--muted);display:flex;gap:6px;align-items:center}
+
+.tbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:52px;height:44px;padding:0 8px;border-radius:12px;border:2px solid var(--line);background:var(--bg2);font-size:.7rem;font-weight:700;color:var(--text);line-height:1}
+.tbtn .ico{font-size:1.05rem;line-height:1}
+.tbtn.on{border-color:var(--accent);background:#2a2a12;color:var(--accent)}
+.tbtn:active{transform:scale(.96)}
+
+/* ── FILTER PANEL ── */
+.filters{display:none;flex-direction:column;gap:10px;padding-top:4px}
+.filters.open{display:flex}
+.f-group{display:flex;flex-direction:column;gap:6px}
+.f-title{font-size:.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 11px;border-radius:999px;border:2px solid var(--line);background:var(--bg2);font-size:.8rem;font-weight:700;text-transform:capitalize}
+.chip.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent) inset;filter:brightness(1.15)}
+.chip.type{border-color:transparent;color:#fff}
+.chip.gen-on,.chip.plain.on{background:var(--accent2);border-color:#fff}
+.row-inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select.sel{height:40px;border-radius:10px;border:2px solid var(--line);background:var(--bg2);padding:0 8px;font-size:.9rem}
+
+/* type colors */
+.t-normal{background:#A8A878;color:#111!important}.t-fire{background:#F08030}.t-water{background:#6890F0}.t-electric{background:#F8D030;color:#111!important}
+.t-grass{background:#78C850;color:#111!important}.t-ice{background:#98D8D8;color:#111!important}.t-fighting{background:#C03028}.t-poison{background:#A040A0}
+.t-ground{background:#E0C068;color:#111!important}.t-flying{background:#A890F0}.t-psychic{background:#F85888}.t-bug{background:#A8B820;color:#111!important}
+.t-rock{background:#B8A038}.t-ghost{background:#705898}.t-dragon{background:#7038F8}.t-dark{background:#705848}
+.t-steel{background:#B8B8D0;color:#111!important}.t-fairy{background:#EE99AC;color:#111!important}
+
+/* ── ACTIVE FILTER SUMMARY ── */
+.summary{max-width:1400px;margin:0 auto;padding:8px 12px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.8rem;color:var(--muted)}
+.summary .pill{padding:3px 9px;border-radius:999px;background:#1c2750;border:1px solid var(--line);color:var(--text);text-transform:capitalize}
+
+/* ── GRID ── */
+main{max-width:1400px;margin:0 auto;padding:10px 12px 120px}
+.dex{list-style:none;display:grid;gap:calc(10px * var(--zoom));grid-template-columns:repeat(auto-fill,minmax(calc(160px * var(--zoom)),1fr))}
+.card{position:relative;background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:calc(10px * var(--zoom)) calc(8px * var(--zoom));cursor:pointer;transition:border-color .15s,transform .15s;content-visibility:auto;contain-intrinsic-size:auto 220px}
+.card:hover{border-color:var(--accent2);transform:translateY(-2px)}
+.card.was-selected{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,203,5,.35)}
+.card.caught{background:linear-gradient(160deg,#1d3a33,#142a2a)}
+.card-img{width:calc(112px * var(--zoom));height:calc(112px * var(--zoom));object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+.card-num{font-size:calc(12px * max(var(--zoom),.75));color:var(--muted);font-weight:700;margin-top:2px}
+.card-name{font-size:calc(15px * max(var(--zoom),.8));font-weight:800;text-transform:capitalize;text-align:center;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.card-types{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:calc(6px * var(--zoom))}
+.tbadge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:calc(11px * max(var(--zoom),.85));font-weight:800;text-transform:capitalize;color:#fff;cursor:pointer}
+.card-actions{display:flex;gap:4px;margin-top:calc(8px * var(--zoom));width:100%;justify-content:center;flex-wrap:wrap}
+.mini{display:inline-flex;align-items:center;gap:3px;padding:4px 6px;white-space:nowrap;max-width:100%;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:calc(11px * max(var(--zoom),.85));font-weight:700;color:var(--muted)}
+.mini.on-fav{color:var(--gold);border-color:var(--gold)}
+.mini.on-caught{color:var(--green);border-color:var(--green)}
+.card-stats{display:none;width:100%;margin-top:calc(8px * var(--zoom));flex-direction:column;gap:3px}
+.card-stats .cs{display:grid;grid-template-columns:44px 34px 1fr;align-items:center;gap:6px;font-size:calc(11px * var(--zoom))}
+.card-stats .cs b{text-align:right}
+.bar{height:7px;border-radius:4px;background:#0b1020;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px}
+.card-extra{display:none;font-size:calc(11px * var(--zoom));color:var(--muted);margin-top:4px;text-align:center}
+
+/* zoom levels */
+body.z-compact .dex{gap:6px;grid-template-columns:repeat(auto-fill,minmax(calc(160px * var(--zoom)),1fr))}
+body.z-compact .card{padding:6px 4px;border-radius:10px}
+body.z-compact .card-types,body.z-compact .card-actions,body.z-compact .card-stats,body.z-compact .card-extra{display:none}
+body.z-compact .card-name{font-size:12px}
+body.z-compact .card-num{font-size:10px}
+body.z-rich .card-stats{display:flex}
+body.z-rich .card-extra{display:block}
+
+/* list view */
+.dex.list{display:flex;flex-direction:column;gap:calc(8px * var(--zoom))}
+.dex.list .card{flex-direction:row;align-items:center;gap:calc(10px * var(--zoom));padding:calc(8px * var(--zoom)) calc(10px * var(--zoom));flex-wrap:wrap}
+.dex.list .card-img{width:calc(64px * var(--zoom));height:calc(64px * var(--zoom));flex-shrink:0}
+.dex.list .card-text{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.dex.list .card-name,.dex.list .card-extra{text-align:left}
+.dex.list .card-types{justify-content:flex-start;margin-top:3px}
+.dex.list .card-actions{width:auto;margin-top:0;margin-left:auto}
+.dex.list .row-evo{display:flex;align-items:center;gap:4px;margin-left:6px}
+.dex.list .row-evo img{width:calc(40px * var(--zoom));height:calc(40px * var(--zoom));object-fit:contain;border-radius:8px;background:rgba(0,0,0,.2);cursor:pointer}
+.dex.list .row-evo img.cur{outline:2px solid var(--accent)}
+.dex.list .row-evo .arr{color:var(--muted)}
+.dex.list .card-stats{width:100%;flex-basis:100%}
+body.z-compact .dex.list .row-evo{display:none}
+.row-evo{display:none}
+@media (max-width:560px){.dex.list .row-evo{display:none!important}}
+
+.empty{padding:40px 10px;text-align:center;color:var(--muted)}
+
+/* ── ZOOM BAR ── */
+.zoombar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:999px;background:rgba(14,21,48,.95);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+.zbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:50px;height:46px;border-radius:999px;background:#1c2750;border:1px solid var(--line);font-weight:800;line-height:1}
+.zbtn .ico{font-size:1.2rem}
+.zbtn .lbl{font-size:.62rem;margin-top:2px;color:var(--muted)}
+.zbtn:disabled{opacity:.4;cursor:default}
+.zread{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:62px;height:46px;border-radius:14px;font-weight:800;font-size:1rem}
+.zread .lbl{font-size:.62rem;color:var(--muted);font-weight:700}
+.zslider{width:110px;accent-color:var(--accent)}
+@media (max-width:520px){.zslider{display:none}.zbtn{min-width:46px}}
+.top-btn{position:fixed;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:69;display:none;flex-direction:column;align-items:center;justify-content:center;width:52px;height:48px;border-radius:14px;background:rgba(14,21,48,.95);border:1px solid var(--line);font-weight:800}
+.top-btn.show{display:flex}
+.top-btn .lbl{font-size:.6rem;color:var(--muted)}
+
+/* ── DETAIL SHEET ── */
+.overlay{position:fixed;inset:0;z-index:100;background:rgba(3,6,16,.75);display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.sheet{background:var(--bg);border:1px solid var(--line);width:100%;max-width:980px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+@media (min-width:760px){.overlay{align-items:center;padding:20px}.sheet{height:auto;max-height:calc(100vh - 40px);border-radius:18px}}
+.sheet-bar{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--bg2);flex-shrink:0}
+.sheet-bar .grow{flex:1;text-align:center;font-weight:800;color:var(--muted);font-size:.85rem}
+.sbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;height:44px;border-radius:10px;border:1px solid var(--line);background:#1c2750;font-weight:800;line-height:1}
+.sbtn .ico{font-size:1.1rem}
+.sbtn .lbl{font-size:.62rem;color:var(--muted);margin-top:2px}
+.sbtn:disabled{opacity:.35}
+.sheet-body{overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+.d-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.d-imgwrap{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:8px;width:min(220px,42vw)}
+.d-img{width:100%;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
+.d-meta{flex:1;min-width:200px}
+.d-num{color:var(--muted);font-weight:800}
+.d-name{font-size:2rem;font-weight:900;text-transform:capitalize;line-height:1.1}
+.d-species{color:var(--accent);font-weight:700;margin:2px 0 8px}
+.d-types{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.d-types .tbadge{font-size:.9rem;padding:4px 12px}
+.d-phys{color:var(--muted);font-size:.9rem;display:flex;gap:14px;flex-wrap:wrap}
+.d-phys b{color:var(--text)}
+.d-quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.gen-badge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 6px;border-radius:6px;font-size:.72rem;font-weight:900;color:#fff;vertical-align:middle}
+.gb1{background:#D50000}.gb2{background:#FFA000;color:#000}.gb3{background:#00C853;color:#000}.gb4{background:#2962FF}.gb5{background:#AA00FF}.gb6{background:#FF3D00}.gb7{background:#00B8D4;color:#000}.gb8{background:#C51162}.gb9{background:#64DD17;color:#000}
+.d-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+@media (min-width:760px){.d-grid{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.sec h3{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.stat-row{display:grid;grid-template-columns:62px 40px 1fr auto;gap:8px;align-items:center;font-size:.88rem;margin:4px 0}
+.stat-row .mm{color:var(--muted);font-size:.75rem;min-width:64px;text-align:right}
+.stat-row .bar{height:10px}
+.info-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.06);font-size:.9rem}
+.info-row span:first-child{color:var(--muted)}
+.info-row span:last-child{text-align:right;font-weight:700;text-transform:capitalize}
+.hidden-tag{font-size:.65rem;background:#3a2a5a;color:#d9c8ff;border-radius:4px;padding:1px 5px;margin-left:6px}
+.eff-group{margin-bottom:8px}
+.eff-label{font-size:.78rem;font-weight:800;margin-bottom:4px}
+.eff-label.weak{color:var(--red)}.eff-label.resist{color:var(--green)}.eff-label.immune{color:var(--muted)}
+.eff-badges{display:flex;flex-wrap:wrap;gap:5px}
+.evo-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px;overflow-x:auto}
+.evo-step{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:12px;border:1px solid transparent;cursor:pointer;min-width:84px}
+.evo-step.cur{border-color:var(--accent);background:rgba(255,203,5,.08)}
+.evo-step img{width:72px;height:72px;object-fit:contain}
+.evo-step .n{font-size:.8rem;font-weight:700;text-transform:capitalize}
+.evo-arr{display:flex;flex-direction:column;align-items:center;color:var(--muted);font-size:1.2rem}
+.evo-cond{font-size:.68rem;color:var(--accent);max-width:110px;text-align:center}
+.evo-branches{display:flex;flex-direction:column;gap:6px}
+.evo-branch{display:flex;align-items:center;gap:6px}
+.msearch{width:100%;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--bg2);padding:0 10px;margin-bottom:8px}
+.mtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.mtab{padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);font-size:.8rem;font-weight:700}
+.mtab.on{background:var(--accent2);border-color:#fff}
+.mtable-wrap{overflow-x:auto;max-height:420px;overflow-y:auto;border-radius:10px;border:1px solid var(--line)}
+table.mt{width:100%;border-collapse:collapse;font-size:.84rem}
+.mt th{position:sticky;top:0;background:#0e1530;text-align:left;padding:6px 8px;font-size:.72rem;color:var(--muted);text-transform:uppercase}
+.mt td{padding:6px 8px;border-top:1px solid rgba(255,255,255,.05);vertical-align:top}
+.mt tr.mrow{cursor:pointer}
+.mt tr.mrow:hover{background:rgba(255,255,255,.03)}
+.mt .mn{font-weight:700;text-transform:capitalize}
+.mt .tbadge{font-size:.7rem;padding:1px 6px}
+@media (max-width:600px){.mt{font-size:.74rem}.mt th,.mt td{padding:6px 2px}.mt .tbadge{font-size:.62rem;padding:1px 4px}.mt .mv-hide{display:none}}
+.cat-physical{color}:#ff9a5c}.cat-special{color:#7fb3ff}.cat-status{color:#c9c9c9}
+.meff td{color:var(--muted);font-size:.82rem;background:rgba(0,0,0,.2)}
+.vg{font-size:.75rem;color:var(--muted);margin-bottom:6px}
+
+/* info card (tap anything) */
+.info-pop{position:fixed;inset:0;z-index:200;background:rgba(3,6,16,.7);display:none;align-items:center;justify-content:center;padding:16px}
+.info-pop.open{display:flex}
+.info-card{background:var(--card);border:1px solid var(--line);border-radius:16px;max-width:420px;width:100%;padding:16px}
+.info-card h4{font-size:1.1rem;text-transform:capitalize;margin-bottom:6px}
+.info-card p{color:#d6dcf5;line-height:1.45;margin-bottom:6px}
+.info-card .kv{font-size:.88rem;color:var(--muted)}
+.info-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#1c2750;border:1px solid var(--accent);padding:6px 14px;border-radius:999px;font-weight:800;z-index:300;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body class="z-normal">
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand-row">
+      <div class="logo" aria-hidden="true"></div>
+      <h1>Chummy<span>Pokédex</span> 2</h1>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="search-row">
+      <div class="search-wrap">
+        <input type="search" id="search-input" class="search-input" placeholder="Search Pokémon…" autocomplete="off" aria-label="Search Pokémon by name, number, type or move" enterkeyhint="search">
+        <button class="search-clear" id="search-clear" aria-label="Clear search">✕</button>
+        <div class="ac" id="ac" role="listbox"></div>
+      </div>
+      <button class="tbtn" id="btn-filter" aria-expanded="false" aria-controls="filters"><span class="ico">⛃</span>Filter</button>
+      <button class="tbtn" id="btn-view"><span class="ico" id="view-ico">☰</span><span id="view-lbl">List</span></button>
+    </div>
+    <div class="filters" id="filters">
+      <div class="f-group"><div class="f-title">Generation</div><div class="chips" id="gen-chips"></div></div>
+      <div class="f-group"><div class="f-title">Type (pick one or two)</div><div class="chips" id="type-chips"></div></div>
+      <div class="row-inline">
+        <label class="f-title" for="sort-sel">Sort</label>
+        <select class="sel" id="sort-sel">
+          <option value="id">Number ↑</option>
+          <option value="id-desc">Number ↓</option>
+          <option value="name">Name A–Z</option>
+          <option value="name-desc">Name Z–A</option>
+          <option value="total">Stat Total</option>
+          <option value="hp">HP</option>
+          <option value="attack">Attack</option>
+          <option value="defense">Defense</option>
+          <option value="spAtk">Sp. Atk</option>
+          <option value="spDef">Sp. Def</option>
+          <option value="speed">Speed</option>
+        </select>
+        <button class="chip plain" id="btn-fav-only">★ Favorites</button>
+        <button class="chip plain" id="btn-caught-only">◉ Caught</button>
+        <button class="chip plain" id="btn-uncaught-only">○ Not Caught</button>
+        <button class="tbtn" id="btn-reset" style="height:40px"><span class="ico">↺</span>Reset</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="summary" id="summary"></div>
+
+<main>
+  <ul class="dex" id="dex"></ul>
+  <div class="empty" id="empty" style="display:none"></div>
+</main>
+
+<!-- ZOOM BAR -->
+<div class="zoombar" id="zoombar" role="group" aria-label="Zoom controls">
+  <button class="zbtn" id="zoom-out" aria-label="Zoom out"><span class="ico">−</span><span class="lbl">Zoom Out</span></button>
+  <button class="zread" id="zoom-read" title="Tap to reset to 100%" aria-label="Zoom level, tap to reset"><span id="zoom-pct">100%</span><span class="lbl">Reset</span></button>
+  <button class="zbtn" id="zoom-in" aria-label="Zoom in"><span class="ico">+</span><span class="lbl">Zoom In</span></button>
+  <input type="range" class="zslider" id="zoom-slider" min="40" max="220" step="5" value="100" aria-label="Zoom slider">
+</div>
+
+<button class="top-btn" id="top-btn" aria-label="Back to top"><span>▲</span><span class="lbl">Top</span></button>
+
+<!-- DETAIL -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="Pokémon details">
+  <div class="sheet">
+    <div class="sheet-bar">
+      <button class="sbtn" id="d-back"><span class="ico">◂</span><span class="lbl">Back</span></button>
+      <button class="sbtn" id="d-prev"><span class="ico">‹</span><span class="lbl">Prev</span></button>
+      <div class="grow" id="d-pos"></div>
+      <button class="sbtn" id="d-next"><span class="ico">›</span><span class="lbl">Next</span></button>
+      <button class="sbtn" id="d-close"><span class="ico">✕</span><span class="lbl">Close</span></button>
+    </div>
+    <div class="sheet-body" id="sheet-body"></div>
+  </div>
+</div>
+
+<!-- INFO CARD -->
+<div class="info-pop" id="info-pop" role="dialog" aria-modal="true">
+  <div class="info-card" id="info-card"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="pokemon_typeChartData.js"></script>
+<script src="pokemon_info.js"></script>
+<script src="pokemon_moves0.js"></script>
+<script src="pokemon_LearnMovesData.js"></script>
+<script>
+(function(){
+'use strict';
+// ── DATA ──
+const PD = pokemonData, MD = movesData, LM = pokemonMovesData;
+const byId = {}; PD.forEach(p => byId[p.id] = p);
+const moveById = {}; MD.forEach(m => moveById[m.id] = m);
+const learnById = {}; LM.forEach(l => { if (!learnById[l.pokemonId]) learnById[l.pokemonId] = l; });
+// move name -> set of pokemon ids that learn it
+const learnersByMove = {};
+LM.forEach(l => { const seen = new Set(); l.moves.forEach(m => { const mv = moveById[m.moveId]; if (!mv || seen.has(mv.id)) return; seen.add(mv.id); (learnersByMove[mv.name] = learnersByMove[mv.name] || new Set()).add(l.pokemonId); }); });
+
+const GENS = {1:[1,151],2:[152,251],3:[252,386],4:[387,493],5:[494,649],6:[650,721],7:[722,809],8:[810,905],9:[906,1025]};
+const genOf = id => { for (const g in GENS) if (id >= GENS[g][0] && id <= GENS[g][1]) return +g; return 1; };
+const STATS = [['hp','HP'],['attack','Attack'],['defense','Defense'],['spAtk','Sp. Atk'],['spDef','Sp. Def'],['speed','Speed']];
+const STAT_COLORS = {hp:'#ff5a5f',attack:'#ff9a3c',defense:'#ffd23f',spAtk:'#a98bff',spDef:'#3ddc97',speed:'#4fc3ff',total:'#ffcb05'};
+const METHOD_LABELS = {'level-up':'By Level','machine':'TM / HM','egg':'Egg Moves','tutor':'Tutor','form-change':'Form Change','other':'Other'};
+const VG_LABELS = {'scarlet-violet':'Scarlet / Violet','sword-shield':'Sword / Shield','sun-moon':'Sun / Moon','legends-arceus':'Legends: Arceus','omega-ruby-alpha-sapphire':'Omega Ruby / Alpha Sapphire','ultra-sun-ultra-moon':'Ultra Sun / Ultra Moon','lets-go-pikachu-lets-go-eevee':"Let's Go Pikachu / Eevee",'none':'—'};
+const TYPE_INFO = {
+ normal:'Normal-type moves.', fire:'Fire-type moves burn and hit hard.', water:'Water-type moves.', electric:'Electric-type moves can paralyze.',
+ grass:'Grass-type moves.', ice:'Ice-type moves can freeze.', fighting:'Fighting-type moves.', poison:'Poison-type moves can poison.',
+ ground:'Ground-type moves.', flying:'Flying-type moves.', psychic:'Psychic-type moves.', bug:'Bug-type moves.', rock:'Rock-type moves.',
+ ghost:'Ghost-type moves.', dragon:'Dragon-type moves.', dark:'Dark-type moves.', steel:'Steel-type moves.', fairy:'Fairy-type moves.'
+};
+const pad = n => '#' + String(n).padStart(3,'0');
+const cap = s => (s||'').replace(/-/g,' ');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const img = id => `pokemon_images/${id}.png`;
+
+// ── STORAGE ──
+const LS = {
+  get(k, d){ try { const v = localStorage.getItem('cpd2.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('cpd2.' + k, JSON.stringify(v)); } catch(e){} }
+};
+
+// ── STATE ──
+const state = {
+  q: '', gen: LS.get('gen', 0), types: [], sort: LS.get('sort', 'id'),
+  favOnly: false, caught: LS.get('caught', []), favs: LS.get('favs', []),
+  caughtFilter: 0, // 0 all, 1 caught, 2 not caught
+  view: LS.get('view', 'grid'), zoom: LS.get('zoom', 100)
+};
+const favSet = new Set(state.favs), caughtSet = new Set(state.caught);
+let shown = [];
+
+const $ = id => document.getElementById(id);
+const dex = $('dex');
+
+// ── SOUNDS (kept from original) ──
+let curAudio = null;
+function playAudio(src){ try { if (curAudio) curAudio.pause(); curAudio = new Audio(src); curAudio.play().catch(()=>{}); } catch(e){} }
+const playName = id => playAudio(`pokemon_names/Sound ${id}.mp3`);
+const playType = t => playAudio(`pokemon_types/${t}.mp3`);
+
+// ── ZOOM ──
+const ZMIN = 40, ZMAX = 220;
+function setZoom(z, quiet){
+  z = Math.round(Math.max(ZMIN, Math.min(ZMAX, z)));
+  state.zoom = z;
+  const f = z / 100;
+  document.documentElement.style.setProperty('--zoom', f.toFixed(3));
+  document.body.classList.toggle('z-compact', z <= 70);
+  document.body.classList.toggle('z-normal', z > 70 && z < 130);
+  document.body.classList.toggle('z-rich', z >= 130);
+  $('zoom-pct').textContent = z + '%';
+  $('zoom-slider').value = z;
+  $('zoom-out').disabled = z <= ZMIN;
+  $('zoom-in').disabled = z >= ZMAX;
+  LS.set('zoom', z);
+  if (!quiet) showToast('Zoom ' + z + '%');
+}
+function stepZoom(dir){
+  const steps = [40,50,60,70,80,90,100,110,120,130,140,160,180,200,220];
+  const z = state.zoom;
+  let next;
+  if (dir > 0) next = steps.find(s => s > z) ?? ZMAX;
+  else next = [...steps].reverse().find(s => s < z) ?? ZMIN;
+  setZoom(next);
+}
+$('zoom-out').addEventListener('click', () => stepZoom(-1));
+$('zoom-in').addEventListener('click', () => stepZoom(1));
+$('zoom-read').addEventListener('click', () => setZoom(100));
+$('zoom-slider').addEventListener('input', e => setZoom(+e.target.value, true));
+
+// Ctrl/Cmd + wheel, and wheel over the grid on desktop (trackpad pinch arrives as ctrl+wheel)
+window.addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();
+  setZoom(state.zoom * Math.exp(-e.deltaY * 0.0025), true);
+}, { passive: false });
+
+// Pinch to zoom (two fingers)
+let pinch = null;
+const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+document.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) pinch = { d: tdist(e.touches), z: state.zoom };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (pinch && e.touches.length === 2) {
+    e.preventDefault();
+    setZoom(pinch.z * tdist(e.touches) / pinch.d, true);
+  }
+}, { passive: false });
+const endPinch = e => { if (e.touches.length < 2) pinch = null; };
+document.addEventListener('touchend', endPinch);
+document.addEventListener('touchcancel', endPinch);
+// Safari gesture events
+let gestureZ = 100;
+document.addEventListener('gesturestart', e => { e.preventDefault(); gestureZ = state.zoom; });
+document.addEventListener('gesturechange', e => { e.preventDefault(); setZoom(gestureZ * e.scale, true); });
+
+// Keyboard + / - / 0
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'select' || tag === 'textarea';
+  if ($('info-pop').classList.contains('open')) { if (e.key === 'Escape') closeInfo(); return; }
+  if ($('overlay').classList.contains('open')) {
+    if (e.key === 'Escape') closeDetail();
+    else if (!typing && e.key === 'ArrowLeft') navDetail(-1);
+    else if (!typing && e.key === 'ArrowRight') navDetail(1);
+    if (!(e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') || typing) return;
+  }
+  if (typing) return;
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); stepZoom(1); }
+  else if (e.key === '-') { e.preventDefault(); stepZoom(-1); }
+  else if (e.key === '0') { e.preventDefault(); setZoom(100); }
+});
+
+let toastTimer;
+function showToast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 900); }
+
+// ── FILTER CHIPS ──
+const genChips = $('gen-chips');
+genChips.innerHTML = `<button class="chip plain" data-gen="0">All Gens</button>` + Object.keys(GENS).map(g => `<button class="chip plain" data-gen="${g}">Gen ${g}</button>`).join('');
+genChips.addEventListener('click', e => {
+  const b = e.target.closest('[data-gen]'); if (!b) return;
+  state.gen = +b.dataset.gen; LS.set('gen', state.gen); render();
+});
+const typeChips = $('type-chips');
+typeChips.innerHTML = allTypes.map(t => `<button class="chip type t-${t}" data-type="${t}">${t}</button>`).join('');
+typeChips.addEventListener('click', e => {
+  const b = e.target.closest('[data-type]'); if (!b) return;
+  const t = b.dataset.type;
+  if (state.types.includes(t)) state.types = state.types.filter(x => x !== t);
+  else { state.types.push(t); if (state.types.length > 2) state.types.shift(); }
+  render();
+});
+$('sort-sel').value = state.sort;
+$('sort-sel').addEventListener('change', e => { state.sort = e.target.value; LS.set('sort', state.sort); render(); });
+$('btn-fav-only').addEventListener('click', () => { state.favOnly = !state.favOnly; render(); });
+$('btn-caught-only').addEventListener('click', () => { state.caughtFilter = state.caughtFilter === 1 ? 0 : 1; render(); });
+$('btn-uncaught-only').addEventListener('click', () => { state.caughtFilter = state.caughtFilter === 2 ? 0 : 2; render(); });
+$('btn-reset').addEventListener('click', () => {
+  state.q = ''; $('search-input').value = ''; $('search-clear').classList.remove('show'); state.gen = 0; LS.set('gen', 0); state.types = []; state.favOnly = false; state.caughtFilter = 0; state.sort = 'id'; $('sort-sel').value = 'id'; LS.set('sort','id');
+  render();
+});
+$('btn-filter').addEventListener('click', () => {
+  const f = $('filters'); const open = f.classList.toggle('open');
+  $('btn-filter').classList.toggle('on', open); $('btn-filter').setAttribute('aria-expanded', open);
+});
+function setView(v){
+  state.view = v; LS.set('view', v);
+  dex.classList.toggle('list', v === 'list');
+  $('view-ico').textContent = v === 'list' ? '⊞' : '☰';
+  $('view-lbl').textContent = v === 'list' ? 'Grid' : 'List';
+  render();
+}
+$('btn-view').addEventListener('click', () => setView(state.view === 'list' ? 'grid' : 'list'));
+
+// ── SEARCH ──
+const searchInput = $('search-input');
+let searchTimer;
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.q = searchInput.value.trim(); render(); }, 80);
+  renderAc();
+  $('search-clear').classList.toggle('show', !!searchInput.value);
+});
+$('search-clear').addEventListener('click', () => { searchInput.value = ''; state.q = ''; closeAc(); $('search-clear').classList.remove('show'); render(); searchInput.focus(); });
+
+let acIndex = -1;
+function acResults(raw){
+  if (!raw) return [];
+  const q = raw.toLowerCase().replace(/^#/, '');
+  const isNum = /^\d+$/.test(q);
+  return PD.filter(p => isNum ? String(p.id).startsWith(q) : p.name.toLowerCase().includes(q)).slice(0, 8);
+}
+function renderAc(){
+  const dd = $('ac'); acIndex = -1;
+  const val = searchInput.value.trim();
+  const res = acResults(val);
+  if (!res.length) { closeAc(); return; }
+  const q = val.toLowerCase().replace(/^#/, '');
+  dd.innerHTML = res.map(p => {
+    const i = p.name.indexOf(q);
+    const nm = i >= 0 ? esc(p.name.slice(0,i)) + '<mark>' + esc(p.name.slice(i, i + q.length)) + '</mark>' + esc(p.name.slice(i + q.length)) : esc(p.name);
+    return `<div class="ac-item" role="option" data-id="${p.id}"><img src="${img(p.id)}" alt="" loading="lazy"><div><div class="ac-name">${nm}</div><div class="ac-sub">${pad(p.id)} ${p.types.map(t => `<span class="tbadge t-${t}" style="font-size:.65rem;padding:0 5px">${t}</span>`).join('')}</div></div></div>`;
+  }).join('');
+  dd.classList.add('open');
+  dd.querySelectorAll('.ac-item').forEach(it => it.addEventListener('mousedown', e => { e.preventDefault(); closeAc(); openDetail(+it.dataset.id); }));
+}
+function closeAc(){ $('ac').classList.remove('open'); $('ac').innerHTML = ''; acIndex = -1; }
+searchInput.addEventListener('blur', () => setTimeout(closeAc, 150));
+searchInput.addEventListener('keydown', e => {
+  const items = [...$('ac').querySelectorAll('.ac-item')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!items.length) return;
+    e.preventDefault();
+    items.forEach(i => i.classList.remove('active'));
+    acIndex = (acIndex + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[acIndex].classList.add('active');
+  } else if (e.key === 'Enter') {
+    if (acIndex >= 0 && items[acIndex]) { closeAc(); openDetail(+items[acIndex].dataset.id); }
+    else { closeAc(); searchInput.blur(); }
+  } else if (e.key === 'Escape') closeAc();
+});
+
+function matchesQuery(p, raw){
+  if (!raw) return true;
+  const q = raw.toLowerCase().replace(/^#/, '').trim();
+  if (!q) return true;
+  if (/^\d+$/.test(q)) return String(p.id) === q || String(p.id).startsWith(q) || p.name.includes(q);
+  const qh = q.replace(/\s+/g, '-');
+  if (p.name.includes(qh)) return true;
+  if (p.types.some(t => t.startsWith(q))) return true;
+  // move search: pokemon that learn a move whose name contains the query
+  for (const mn in learnersByMove) {
+    if (mn.includes(qh) && learnersByMove[mn].has(p.id)) return true;
+  }
+  return false;
+}
+
+// ── RENDER LIST ──
+function computeShown(){
+  let list = PD.filter(p => {
+    if (state.gen && genOf(p.id) !== state.gen) return false;
+    if (state.types.length && !state.types.every(t => p.types.includes(t))) return false;
+    if (state.favOnly && !favSet.has(p.id)) return false;
+    if (state.caughtFilter === 1 && !caughtSet.has(p.id)) return false;
+    if (state.caughtFilter === 2 && caughtSet.has(p.id)) return false;
+    return matchesQuery(p, state.q);
+  });
+  const s = state.sort;
+  if (s === 'id-desc') list.sort((a,b) => b.id - a.id);
+  else if (s === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
+  else if (s === 'name-desc') list.sort((a,b) => b.name.localeCompare(a.name));
+  else if (s !== 'id') list.sort((a,b) => (b.stats[s] - a.stats[s]) || (a.id - b.id));
+  else list.sort((a,b) => a.id - b.id);
+  return list;
+}
+
+function linearChain(p){
+  let root = p; const seen = new Set();
+  while (root.prevEvolution && root.prevEvolution.length) { if (seen.has(root.id)) break; seen.add(root.id); const par = byId[root.prevEvolution[0].id]; if (!par) break; root = par; }
+  const chain = [root]; const s2 = new Set([root.id]); let cur = root;
+  while (cur.nextEvolution && cur.nextEvolution.length) { const nid = cur.nextEvolution[0].id; if (s2.has(nid)) break; s2.add(nid); const nx = byId[nid]; if (!nx) break; chain.push(nx); cur = nx; }
+  return chain;
+}
+
+function cardStatsHTML(p){
+  return STATS.map(([k,l]) => `<div class="cs"><span>${l.replace('Sp. ','Sp')}</span><b style="color:${STAT_COLORS[k]}">${p.stats[k]}</b><div class="bar"><i style="width:${Math.min(100, p.stats[k]/200*100)}%;background:${STAT_COLORS[k]}"></i></div></div>`).join('')
+    + `<div class="cs"><span>Total</span><b style="color:${STAT_COLORS.total}">${p.stats.total}</b><div class="bar"><i style="width:${Math.min(100, p.stats.total/720*100)}%;background:${STAT_COLORS.total}"></i></div></div>`;
+}
+
+function cardHTML(p){
+  const g = genOf(p.id);
+  const fav = favSet.has(p.id), caught = caughtSet.has(p.id);
+  const evo = state.view === 'list' ? `<div class="row-evo">${linearChain(p).map((e,i,a) => `<img src="${img(e.id)}" alt="${esc(e.name)}" title="${esc(e.name)}" loading="lazy" data-evo="${e.id}" class="${e.id===p.id?'cur':''}">${i < a.length-1 ? '<span class="arr">→</span>' : ''}`).join('')}</div>` : '';
+  return `<li class="card${caught ? ' caught' : ''}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.name)} ${pad(p.id)}">
+    <img class="card-img" src="${img(p.id)}" alt="${esc(p.name)}" loading="lazy" decoding="async">
+    <div class="card-text">
+      <div class="card-num">${pad(p.id)} · Gen ${g}</div>
+      <div class="card-name">${esc(cap(p.name))}</div>
+      <div class="card-types">${p.types.map(t => `<span class="tbadge t-${t}" data-type="${t}">${t}</span>`).join('')}</div>
+    </div>
+    ${evo}
+    <div class="card-actions">
+      <button class="mini${fav ? ' on-fav' : ''}" data-act="fav" aria-pressed="${fav}" aria-label="Favorite">${fav ? '★' : '☆'} Fav</button>
+      <button class="mini${caught ? ' on-caught' : ''}" data-act="caught" aria-pressed="${caught}" aria-label="Caught">${caught ? '◉' : '○'} Caught</button>
+      <button class="mini" data-act="sound" aria-label="Hear name">♪ Hear</button>
+    </div>
+    <div class="card-stats">${cardStatsHTML(p)}</div>
+    <div class="card-extra">${esc(p.species)} · ${esc(p.height.m)} · ${esc(p.weight.kg)}</div>
+  </li>`;
+}
+
+function render(){
+  shown = computeShown();
+  dex.innerHTML = shown.map(cardHTML).join('');
+  $('empty').style.display = shown.length ? 'none' : 'block';
+  $('empty').textContent = shown.length ? '' : 'No Pokémon match. Try Reset in Filter.';
+  $('count').textContent = `${shown.length} / ${PD.length}`;
+  // chips state
+  genChips.querySelectorAll('[data-gen]').forEach(b => b.classList.toggle('on', +b.dataset.gen === state.gen));
+  typeChips.querySelectorAll('[data-type]').forEach(b => b.classList.toggle('on', state.types.includes(b.dataset.type)));
+  $('btn-fav-only').classList.toggle('on', state.favOnly);
+  $('btn-caught-only').classList.toggle('on', state.caughtFilter === 1);
+  $('btn-uncaught-only').classList.toggle('on', state.caughtFilter === 2);
+  const active = state.q || state.gen || state.types.length || state.favOnly || state.caughtFilter || state.sort !== 'id';
+  $('btn-filter').classList.toggle('on', $('filters').classList.contains('open') || !!(state.gen || state.types.length || state.favOnly || state.caughtFilter));
+  const pills = [];
+  if (state.q) pills.push(`Search: “${esc(state.q)}”`);
+  if (state.gen) pills.push(`Gen ${state.gen}`);
+  state.types.forEach(t => pills.push(t));
+  if (state.favOnly) pills.push('Favorites');
+  if (state.caughtFilter === 1) pills.push('Caught');
+  if (state.caughtFilter === 2) pills.push('Not caught');
+  $('summary').innerHTML = active ? pills.map(x => `<span class="pill">${x}</span>`).join('') + `<button class="pill" id="sum-reset" style="cursor:pointer">↺ Reset</button>` : '';
+  const sr = $('sum-reset'); if (sr) sr.addEventListener('click', () => $('btn-reset').click());
+}
+
+function toggleFav(id){ if (favSet.has(id)) favSet.delete(id); else favSet.add(id); LS.set('favs', [...favSet]); }
+function toggleCaught(id){ if (caughtSet.has(id)) caughtSet.delete(id); else caughtSet.add(id); LS.set('caught', [...caughtSet]); }
+
+dex.addEventListener('click', e => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const id = +card.dataset.id;
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    e.stopPropagation();
+    if (act.dataset.act === 'fav') { toggleFav(id); if (state.favOnly) render(); else refreshCard(id); }
+    else if (act.dataset.act === 'caught') { toggleCaught(id); if (state.caughtFilter) render(); else refreshCard(id); }
+    else if (act.dataset.act === 'sound') playName(id);
+    return;
+  }
+  const tb = e.target.closest('.tbadge[data-type]');
+  if (tb) { e.stopPropagation(); playType(tb.dataset.type); return; }
+  const ev = e.target.closest('[data-evo]');
+  if (ev) { e.stopPropagation(); openDetail(+ev.dataset.evo); return; }
+  openDetail(id);
+});
+dex.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('card')) { e.preventDefault(); openDetail(+e.target.dataset.id); }
+});
+function refreshCard(id){
+  const old = dex.querySelector(`.card[data-id="${id}"]`); if (!old) return;
+  const tmp = document.createElement('ul'); tmp.innerHTML = cardHTML(byId[id]);
+  old.replaceWith(tmp.firstElementChild);
+}
+
+// ── EVOLUTION TREE ──
+function evoRoot(p){
+  let root = p; const seen = new Set();
+  while (root.prevEvolution && root.prevEvolution.length) { if (seen.has(root.id)) break; seen.add(root.id); const par = byId[root.prevEvolution[0].id]; if (!par) break; root = par; }
+  return root;
+}
+function evoTree(p, depth=0){
+  if (depth > 5) return { p, branches: [] };
+  const branches = [];
+  (p.nextEvolution || []).forEach(e => { const n = byId[e.id]; if (n && n.id !== p.id) branches.push({ cond: e.condition, node: evoTree(n, depth+1) }); });
+  return { p, branches };
+}
+function evoNodeHTML(node, curId){
+  const p = node.p;
+  let html = `<div class="evo-step${p.id===curId?' cur':''}" data-id="${p.id}"><img src="${img(p.id)}" alt="${esc(p.name)}" loading="lazy"><div class="n">${esc(cap(p.name))}</div><div class="n" style="color:var(--muted);font-size:.7rem">${pad(p.id)}</div></div>`;
+  if (!node.branches.length) return html;
+  if (node.branches.length === 1) {
+    const b = node.branches[0];
+    return `${html}<div class="evo-arr">→${b.cond ? `<div class="evo-cond">${esc(b.cond)}</div>` : ''}</div>${evoNodeHTML(b.node, curId)}`;
+  }
+  return `${html}<div class="evo-arr">→</div><div class="evo-branches">${node.branches.map(b => `<div class="evo-branch">${b.cond ? `<div class="evo-cond">${esc(b.cond)}</div>` : ''}${evoNodeHTML(b.node, curId)}</div>`).join('')}</div>`;
+}
+
+function typeEff(types){
+  const r = {};
+  allTypes.forEach(atk => { let m = 1; types.forEach(d => { m *= typeChart[atk][d]; }); r[atk] = m; });
+  return r;
+}
+
+// ── DETAIL ──
+let detailId = null, detailHistory = [], listScroll = 0, moveMethod = null, moveQuery = '';
+function openDetail(id, fromNav){
+  const p = byId[id]; if (!p) return;
+  const overlay = $('overlay');
+  if (!overlay.classList.contains('open')) { listScroll = window.scrollY; detailHistory = []; }
+  else if (detailId && !fromNav) detailHistory.push(detailId);
+  if (detailId !== id) { moveMethod = null; moveQuery = ''; }
+  detailId = id;
+  renderDetail(p);
+  overlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  $('sheet-body').scrollTop = 0;
+}
+function closeDetail(){
+  $('overlay').classList.remove('open');
+  document.body.style.overflow = '';
+  const id = detailId;
+  window.scrollTo({ top: listScroll });
+  requestAnimationFrame(() => {
+    const c = dex.querySelector(`.card[data-id="${id}"]`);
+    if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('was-selected'); setTimeout(() => c.classList.remove('was-selected'), 1500); }
+  });
+}
+function navList(){ return shown.some(p => p.id === detailId) ? shown : PD; }
+function navDetail(dir){
+  const list = navList();
+  const i = list.findIndex(p => p.id === detailId);
+  if (i < 0) return;
+  const n = list[i + dir];
+  if (n) openDetail(n.id, true);
+}
+$('d-back').addEventListener('click', () => { if (detailHistory.length) { const prev = detailHistory.pop(); openDetail(prev, true); } else closeDetail(); });
+$('d-close').addEventListener('click', closeDetail);
+$('d-prev').addEventListener('click', () => navDetail(-1));
+$('d-next').addEventListener('click', () => navDetail(1));
+$('overlay').addEventListener('click', e => { if (e.target === $('overlay')) closeDetail(); });
+
+function renderDetail(p){
+  const g = genOf(p.id);
+  const list = navList(); const idx = list.findIndex(x => x.id === p.id);
+  $('d-pos').textContent = idx >= 0 ? `${idx + 1} / ${list.length}` : pad(p.id);
+  $('d-prev').disabled = idx <= 0;
+  $('d-next').disabled = idx < 0 || idx >= list.length - 1;
+  $('d-back').querySelector('.lbl').textContent = detailHistory.length ? 'Back' : 'List';
+
+  const eff = typeEff(p.types);
+  const groups = {4:[],2:[],0.5:[],0.25:[],0:[]};
+  Object.entries(eff).forEach(([t,m]) => { if (groups[m]) groups[m].push(t); });
+  const effDefs = [[4,'4× Weak','weak'],[2,'2× Weak','weak'],[0.5,'½× Resists','resist'],[0.25,'¼× Resists','resist'],[0,'Immune','immune']];
+  const effHTML = effDefs.filter(([m]) => groups[m].length).map(([m,l,c]) => `<div class="eff-group"><div class="eff-label ${c}">${l}</div><div class="eff-badges">${groups[m].map(t => `<span class="tbadge t-${t}" data-type="${t}">${t}</span>`).join('')}</div></div>`).join('') || '<div class="kv">No special matchups</div>';
+
+  const statsHTML = [...STATS, ['total','Total']].map(([k,l]) => {
+    const v = p.stats[k]; const pct = Math.min(100, v / (k === 'total' ? 780 : 255) * 100);
+    const mn = p.stats.min && p.stats.min[k], mx = p.stats.max && p.stats.max[k];
+    return `<div class="stat-row"><span>${l}</span><b style="color:${STAT_COLORS[k]}">${v}</b><div class="bar"><i style="width:${pct}%;background:${STAT_COLORS[k]}"></i></div><span class="mm">${mn && mx ? mn + '–' + mx : ''}</span></div>`;
+  }).join('');
+
+  const abilitiesHTML = (p.abilities || []).map(a => `<div class="info-row"><span>${a.isHidden ? 'Hidden Ability' : 'Ability ' + a.slot}</span><span>${esc(a.name)}${a.isHidden ? '<span class="hidden-tag">HIDDEN</span>' : ''}</span></div>`).join('');
+  const evNames = {hp:'HP',attack:'Atk',defense:'Def',spAtk:'Sp.Atk',spDef:'Sp.Def',speed:'Spd'};
+  const evText = Object.entries(p.evYield || {}).map(([k,v]) => `${v} ${evNames[k] || k}`).join(', ') || '—';
+  let gender = 'Genderless';
+  if (p.gender) gender = p.gender.male === 100 ? '♂ Only' : p.gender.female === 100 ? '♀ Only' : `${p.gender.male}% ♂ / ${p.gender.female}% ♀`;
+  const evoHTML = evoNodeHTML(evoTree(evoRoot(p)), p.id);
+  const fav = favSet.has(p.id), caught = caughtSet.has(p.id);
+
+  $('sheet-body').innerHTML = `
+    <div class="d-head">
+      <div class="d-imgwrap">
+        <img class="d-img" src="${img(p.id)}" alt="${esc(p.name)}">
+        <button class="sbtn" id="d-sound" style="width:100%"><span class="ico">♪</span><span class="lbl">Hear Name</span></button>
+      </div>
+      <div class="d-meta">
+        <div class="d-num">${pad(p.id)} · <span class="gen-badge gb${g}">Gen ${g}</span></div>
+        <div class="d-name">${esc(cap(p.name))}</div>
+        <div class="d-species">${esc(p.species || '')}</div>
+        <div class="d-types">${p.types.map(t => `<span class="tbadge t-${t}" data-type="${t}">${t}</span>`).join('')}</div>
+        <div class="d-phys"><div>Height: <b>${esc(p.height.m)} / ${esc(p.height.ft)}</b></div><div>Weight: <b>${esc(p.weight.kg)} / ${esc(p.weight.lbs)}</b></div></div>
+        <div class="d-quick">
+          <button class="mini${fav ? ' on-fav' : ''}" id="d-fav">${fav ? '★' : '☆'} Favorite</button>
+          <button class="mini${caught ? ' on-caught' : ''}" id="d-caught">${caught ? '◉' : '○'} Caught</button>
+        </div>
+      </div>
+    </div>
+    <div class="d-grid">
+      <div class="sec"><h3>Base Stats</h3>${statsHTML}<div class="kv" style="font-size:.72rem;color:var(--muted);margin-top:6px">Small numbers: min–max at level 100</div></div>
+      <div class="sec"><h3>Type Matchups (damage taken)</h3>${effHTML}</div>
+      <div class="sec"><h3>Abilities</h3>${abilitiesHTML}</div>
+      <div class="sec"><h3>Training</h3>
+        <div class="info-row"><span>Catch Rate</span><span>${p.catchRate}</span></div>
+        <div class="info-row"><span>Base Friendship</span><span>${p.baseFriendship}</span></div>
+        <div class="info-row"><span>Base EXP</span><span>${p.baseExp}</span></div>
+        <div class="info-row"><span>Growth Rate</span><span>${esc(p.growthRate)}</span></div>
+        <div class="info-row"><span>EV Yield</span><span>${evText}</span></div>
+      </div>
+      <div class="sec"><h3>Breeding</h3>
+        <div class="info-row"><span>Egg Groups</span><span>${esc((p.eggGroups || []).join(', ') || '—')}</span></div>
+        <div class="info-row"><span>Gender</span><span>${gender}</span></div>
+        <div class="info-row"><span>Egg Cycles</span><span>${p.eggCycles?.cycles ?? '—'}</span></div>
+        <div class="info-row"><span>Egg Steps</span><span>${esc(p.eggCycles?.steps ?? '—')}</span></div>
+      </div>
+      <div class="sec full"><h3>Evolution Chain</h3><div class="evo-wrap">${evoHTML}</div></div>
+      <div class="sec full" id="moves-sec"><h3>Moves</h3><div id="moves-area"></div></div>
+    </div>`;
+
+  $('d-sound').addEventListener('click', () => playName(p.id));
+  $('d-fav').addEventListener('click', () => { toggleFav(p.id); renderDetail(p); if (state.favOnly) render(); else refreshCard(p.id); });
+  $('d-caught').addEventListener('click', () => { toggleCaught(p.id); renderDetail(p); if (state.caughtFilter) render(); else refreshCard(p.id); });
+  $('sheet-body').querySelectorAll('.evo-step[data-id]').forEach(el => el.addEventListener('click', () => { const id = +el.dataset.id; if (id !== p.id) openDetail(id); }));
+  $('sheet-body').querySelectorAll('.tbadge[data-type]').forEach(b => b.addEventListener('click', () => playType(b.dataset.type)));
+  renderMoves(p);
+}
+
+function renderMoves(p){
+  const area = $('moves-area');
+  const ls = learnById[p.id];
+  if (!ls || !ls.moves.length) { area.innerHTML = '<div class="kv">No move data.</div>'; return; }
+  const byMethod = {};
+  ls.moves.forEach(m => { (byMethod[m.learnMethod] = byMethod[m.learnMethod] || []).push(m); });
+  if (byMethod['level-up']) byMethod['level-up'].sort((a,b) => a.level - b.level);
+  const methods = Object.keys(byMethod);
+  if (!moveMethod || !byMethod[moveMethod]) moveMethod = methods[0];
+  const q = moveQuery.toLowerCase().replace(/\s+/g, '-');
+  const rows = byMethod[moveMethod].map(mv => ({ mv, d: moveById[mv.moveId] })).filter(x => x.d && (!q || x.d.name.includes(q) || x.d.type.startsWith(q)));
+  const lvl = moveMethod === 'level-up';
+  area.innerHTML = `
+    <div class="vg">Learned in: ${esc(VG_LABELS[ls.versionGroup] || ls.versionGroup)} · tap a move for details</div>
+    <input type="search" class="msearch" id="move-search" placeholder="Search this Pokémon's moves…" value="${esc(moveQuery)}" aria-label="Search moves">
+    <div class="mtabs">${methods.map(m => `<button class="mtab${m===moveMethod?' on':''}" data-method="${m}">${METHOD_LABELS[m] || m} (${byMethod[m].length})</button>`).join('')}</div>
+    <div class="mtable-wrap"><table class="mt"><thead><tr>${lvl ? '<th>Lvl</th>' : ''}<th>Move</th><th>Type</th><th>Cat</th><th>Pwr</th><th>Acc</th><th class="mv-hide">PP</th></tr></thead><tbody>
+      ${rows.map(({mv,d}) => `<tr class="mrow" data-move="${d.id}" data-lvl="${mv.level ?? ''}">${lvl ? `<td>${mv.level || '—'}</td>` : ''}<td class="mn">${esc(cap(d.name))}</td><td><span class="tbadge t-${d.type}" data-type="${d.type}">${d.type}</span></td><td class="cat-${d.category}">${d.category}</td><td>${d.power ?? '—'}</td><td>${d.accuracy != null ? d.accuracy + '%' : '—'}</td><td class="mv-hide">${d.pp}</td></tr>`).join('') || `<tr><td colspan="7" style="color:var(--muted)">No moves match.</td></tr>`}
+    </tbody></table></div>`;
+  area.querySelectorAll('.mtab').forEach(b => b.addEventListener('click', () => { moveMethod = b.dataset.method; renderMoves(p); }));
+  const ms = $('move-search');
+  ms.addEventListener('input', () => { moveQuery = ms.value; const pos = ms.selectionStart; renderMoves(p); const n = $('move-search'); n.focus(); try { n.setSelectionRange(pos, pos); } catch(e){} });
+  area.querySelectorAll('tr.mrow').forEach(r => r.addEventListener('click', e => {
+    const tb = e.target.closest('.tbadge[data-type]'); if (tb) { playType(tb.dataset.type); return; }
+    showMoveInfo(+r.dataset.move);
+  }));
+}
+
+// ── INFO CARD ──
+function openInfo(html){ $('info-card').innerHTML = html; $('info-pop').classList.add('open'); }
+function closeInfo(){ $('info-pop').classList.remove('open'); }
+$('info-pop').addEventListener('click', e => { if (e.target === $('info-pop') || e.target.closest('[data-close]')) closeInfo(); });
+function speakBtn(text){ return `<button class="sbtn" data-speak="${esc(text)}"><span class="ico">♪</span><span class="lbl">Read Aloud</span></button>`; }
+$('info-card').addEventListener('click', e => {
+  const s = e.target.closest('[data-speak]'); if (!s) return;
+  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(s.dataset.speak)); } catch(err){}
+});
+function showMoveInfo(id){
+  const d = moveById[id]; if (!d) return;
+  const learners = learnersByMove[d.name] ? [...learnersByMove[d.name]].filter(x => byId[x]).length : 0;
+  const sentence = `${cap(d.name)} is a ${d.type}-type ${d.category} move.`;
+  openInfo(`<h4>${esc(cap(d.name))}</h4>
+    <p><span class="tbadge t-${d.type}">${d.type}</span> <span class="cat-${d.category}" style="margin-left:6px;font-weight:700">${d.category}</span></p>
+    <p>${esc(sentence)}</p>
+    <p>${esc(d.effect || '')}</p>
+    <div class="kv">Power: <b>${d.power ?? '—'}</b> · Accuracy: <b>${d.accuracy != null ? d.accuracy + '%' : '—'}</b> · PP: <b>${d.pp}</b></div>
+    <div class="kv">Learned by ${learners} Pokémon in this Pokédex.</div>
+    <div class="info-actions">${speakBtn(sentence + ' ' + (d.effect || ''))}<button class="sbtn" data-find="${esc(d.name)}"><span class="ico">⌕</span><span class="lbl">Find Users</span></button><button class="sbtn" data-close><span class="ico">✕</span><span class="lbl">Close</span></button></div>`);
+  const f = $('info-card').querySelector('[data-find]');
+  f.addEventListener('click', () => { closeInfo(); closeDetail(); searchInput.value = cap(d.name); state.q = searchInput.value; $('search-clear').classList.add('show'); state.gen = 0; render(); });
+}
+
+// ── TOP BUTTON ──
+window.addEventListener('scroll', () => $('top-btn').classList.toggle('show', window.scrollY > 400), { passive: true });
+$('top-btn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+// ── INIT ──
+setZoom(state.zoom, true);
+setView(state.view);
+render();
+window.CPD2 = { state, setZoom, get shown(){ return shown; }, typeEff };
+})();
+</script>
+</body>
+</html>
